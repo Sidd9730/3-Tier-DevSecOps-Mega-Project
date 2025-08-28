@@ -1,18 +1,18 @@
-
 pipeline {
     agent any
     
     tools {
-        nodejs 'nodejs23'
-    }
-
+        nodejs 'nodejs23'    
+    } 
+    
     environment {
         SCANNER_HOME = tool 'sonar-scanner'
     }
+    
     stages {
-        stage('Git Checkout') {
+        stage('Git checkout') {
             steps {
-                git branch: 'docker-build-deploy', url: 'https://github.com/jaiswaladi246/3-Tier-DevSecOps-Mega-Project.git'
+                git branch: 'docker-build-deploy', url: 'https://github.com/Sidd9730/3-Tier-DevSecOps-Mega-Project.git'
             }
         }
         
@@ -34,19 +34,21 @@ pipeline {
         
         stage('GitLeaks Scan') {
             steps {
-                sh 'gitleaks detect --source ./client --exit-code 1'
-                sh 'gitleaks detect --source ./api --exit-code 1'
+                sh "gitleaks detect --source ./client --exit-code 1"
+                sh "gitleaks detect --source ./api --exit-code 1"
             }
         }
         
-        stage('SonarQube Analysis') {
+        stage('Sonarqube Analysis') {
             steps {
                 withSonarQubeEnv('sonar') {
-                    sh ''' $SCANNER_HOME/bin/sonar-scanner -Dsonar.projectName=NodeJS-Project \
-                            -Dsonar.projectKey=NodeJS-Project '''
+                    sh '''$SCANNER_HOME/bin/sonar-scanner \
+                          -Dsonar.projectName=NodeJS-Project \
+                          -Dsonar.projectKey=NodeJS-Project'''
                 }
             }
         }
+        
         stage('Quality Gate Check') {
             steps {
                 timeout(time: 1, unit: 'HOURS') {
@@ -54,48 +56,46 @@ pipeline {
                 }
             }
         }
-        stage('Trivy FS Scan') {
+        
+        stage('Trivy Fs Scan') {
             steps {
                 sh 'trivy fs --format table -o fs-report.html .'
             }
         }
         
-        stage('Build-Tag & Push Backend Docker Image') {
+        stage('Build Tag and Push Backend Docker Image') {
             steps {
                 script {
-                    withDockerRegistry(credentialsId: 'docker-cred') {
-                        dir('api') {
-                            sh 'docker build -t adijaiswal/backend:latest .'
-                            sh 'trivy image --format table -o backend-image-report.html adijaiswal/backend:latest '
-                            sh 'docker push adijaiswal/backend:latest'
-                           
+                    withDockerRegistry(credentialsId: 'docker-cred', url: 'https://index.docker.io/v1/') {
+                        dir('api') { 
+                            sh 'docker build -t sidddocker9730/backend:latest .'
+                            sh 'trivy image --format table -o backend-image-report.html sidddocker9730/backend:latest'
+                            sh 'docker push sidddocker9730/backend:latest'
                         }
                     }
                 }
             }
-        }  
-            
-        stage('Build-Tag & Push Frontend Docker Image') {
+        }
+        
+        stage('Build Tag and Push Frontend Docker Image') {
             steps {
                 script {
-                    withDockerRegistry(credentialsId: 'docker-cred') {
-                        dir('client') {
-                            sh 'docker build -t adijaiswal/frontend:latest .'
-                            sh 'trivy image --format table -o frontend-image-report.html adijaiswal/frontend:latest '
-                            sh 'docker push adijaiswal/frontend:latest'
+                    withDockerRegistry(credentialsId: 'docker-cred' , url: 'https://index.docker.io/v1/' ) {
+                        dir('client') { 
+                            sh 'docker build -t sidddocker9730/frontend:latest .'
+                            sh 'trivy image --format table -o frontend-image-report.html sidddocker9730/frontend:latest'
+                            sh 'docker push sidddocker9730/frontend:latest'
                         }
                     }
                 }
             }
-             
-        }  
-        stage('Docker Deploy via Compose') {
+        }
+        
+        stage('Docker Deploy via compose') {
             steps {
                 script {
                     sh 'docker-compose up -d'
                 }
             }
         }
-            
     }
-}
